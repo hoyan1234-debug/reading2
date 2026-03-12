@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>課文朗讀程式</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000000;
+            color: #FFFF00;
+            font-family: "Microsoft JhengHei", "PingFang HK", sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #readArea {
+            flex: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 5%;
+            font-size: 6vw;
+            font-weight: bold;
+            text-align: center;
+            cursor: pointer;
+            border-bottom: 2px solid #555;
+            line-height: 1.5;
+        }
+        #readArea:active {
+            background-color: #222;
+        }
+        #listenBtn {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 8vw;
+            font-weight: bold;
+            background-color: #FFD700;
+            color: #000000;
+            border: none;
+            cursor: pointer;
+            border-bottom: 2px solid #555;
+        }
+        #listenBtn:active {
+            background-color: #CCAC00;
+        }
+        #controls {
+            flex: 1;
+            display: flex;
+            width: 100%;
+        }
+        .nav-btn {
+            flex: 1;
+            font-size: 5vw;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            color: #FFFFFF;
+        }
+        #prevBtn {
+            background-color: #0055A4;
+            border-right: 2px solid #000;
+        }
+        #nextBtn {
+            background-color: #008000;
+            border-left: 2px solid #000;
+        }
+        .nav-btn:active {
+            opacity: 0.7;
+        }
+        .nav-btn:disabled {
+            background-color: #333;
+            color: #666;
+        }
+        .hint {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            font-size: 2vw;
+            color: #888;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hint">按畫面文字或「聽」按鈕皆可朗讀</div>
+    
+    <div id="readArea"></div>
+    <button id="listenBtn">🔊 聽</button>
+
+    <div id="controls">
+        <button id="prevBtn" class="nav-btn">⬅️ 上一句</button>
+        <button id="nextBtn" class="nav-btn">下一句 ➡️</button>
+    </div>
+
+    <script>
+        // 更新了「叫」字的課文
+        const story = [
+            "昨天早上，我感到身體不適，媽媽馬上帶我到瑪麗醫院求診。",
+            "在醫院裏，我們先辦理登記手續，然後護士替我以體温計量體温，原來我發熱。",
+            "接著，我便在候診室耐心地等候。",
+            "一小時後，呼喚我的名字，輪到我進入診症室了。",
+            "首先，醫生問我身體有何不適，我告訴他我感到發熱、流鼻水、打噴嚏、咳嗽和喉嚨不適。",
+            "然後，他把聽診器放在我胸前，替我檢查，診斷我患了流行性感冒。",
+            "醫生處方了藥丸和藥水給我，並吩咐我依時服藥，連忙點頭答應。",
+            "他說如果服藥後仍未痊癒，便需要替我打針了，我驚怕得很，搖着手別個頭。",
+            "看過醫生後，媽媽趕着上班，讓我自行打電話給老師請病假。",
+            "我向老師描述自己的病情，她叫我好好休息，身體痊癒後才回校，她還讚我懂得自己請病假，很能幹呢！"
+        ];
+
+        let currentIndex = 0;
+        const readArea = document.getElementById('readArea');
+        const listenBtn = document.getElementById('listenBtn');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        
+        // 預先載入語音列表 (解決部分瀏覽器第一次讀取不到語音的問題)
+        let availableVoices = [];
+        window.speechSynthesis.onvoiceschanged = () => {
+            availableVoices = window.speechSynthesis.getVoices();
+        };
+
+        function updateDisplay() {
+            readArea.innerText = story[currentIndex];
+            prevBtn.disabled = currentIndex === 0;
+            nextBtn.disabled = currentIndex === story.length - 1;
+        }
+
+        function speakCurrentSentence() {
+            window.speechSynthesis.cancel(); 
+
+            const utterance = new SpeechSynthesisUtterance(story[currentIndex]);
+            utterance.lang = 'zh-HK'; 
+            utterance.rate = 0.6;  
+            utterance.pitch = 1.1; // 稍微提高音高，讓聲音聽起來比較柔和不生硬
+
+            // 自動尋找並優先使用「進階/自然」的高品質廣東話語音
+            const hkVoices = availableVoices.filter(v => v.lang.includes('HK') || v.lang.includes('yue'));
+            if (hkVoices.length > 0) {
+                // 優先尋找名稱包含 Premium, Enhanced 或特定人名(如蘋果的 Sin-Ji) 的高質素語音
+                let premiumVoice = hkVoices.find(v => v.name.includes('Premium') || v.name.includes('Enhanced') || v.name.includes('Sin-Ji'));
+                utterance.voice = premiumVoice ? premiumVoice : hkVoices[0];
+            }
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        readArea.addEventListener('click', speakCurrentSentence);
+        listenBtn.addEventListener('click', speakCurrentSentence);
+        
+        prevBtn.addEventListener('click', () => {
+            if (currentIndex > 0) {
+                currentIndex--;
+                updateDisplay();
+                window.speechSynthesis.cancel(); 
+            }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (currentIndex < story.length - 1) {
+                currentIndex++;
+                updateDisplay();
+                window.speechSynthesis.cancel(); 
+            }
+        });
+
+        updateDisplay();
+        
+        // 確保初始語音列表被載入
+        availableVoices = window.speechSynthesis.getVoices();
+    </script>
+</body>
+</html>
